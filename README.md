@@ -4,6 +4,8 @@ A Windows app for gamers: macros, an auto clicker, game notes and timers, with a
 
 **[Download the latest version](https://github.com/Hasan-kanaan/tempo/releases/latest)** · Windows 10 or 11, 64-bit
 
+Made by Hasan Kanaan, software engineer. **[See my portfolio](https://hasan-kanaan.vercel.app)**
+
 ![Macro editor in the dark theme: a chain of clicks, a key press and a drag](docs/macros-dark.png)
 
 ![Macro editor in the light theme](docs/macros-light.png)
