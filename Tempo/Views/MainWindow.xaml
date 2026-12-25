@@ -1,0 +1,914 @@
+<Window x:Class="Tempo.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:Tempo.Views"
+        xmlns:core="clr-namespace:Tempo.Core"
+        Title="Tempo" Width="1180" Height="780" MinWidth="980" MinHeight="640"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Bg}"
+        FontFamily="{StaticResource Ui}" Foreground="{DynamicResource Text}"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
+        Icon="/Assets/tempo.ico" x:Name="Root">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <!-- ===================== One step in the sequence ===================== -->
+        <DataTemplate x:Key="StepTemplate" DataType="{x:Type core:Step}">
+            <Border Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,8">
+                <StackPanel>
+                    <!-- summary row -->
+                    <Grid Margin="6,8,10,8" MinHeight="34">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <!-- reorder -->
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,4,0">
+                            <Button Style="{StaticResource BtnIcon}" Width="22" Height="15" ToolTip="Move up"
+                                    Command="{Binding DataContext.MoveStepUpCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                <v:Icon Data="{StaticResource I.Up}" Size="13" Thickness="2.2"/>
+                            </Button>
+                            <Button Style="{StaticResource BtnIcon}" Width="22" Height="15" ToolTip="Move down"
+                                    Command="{Binding DataContext.MoveStepDownCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                <v:Icon Data="{StaticResource I.Down}" Size="13" Thickness="2.2"/>
+                            </Button>
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Index}" FontSize="12" Foreground="{DynamicResource Dim}"
+                                   VerticalAlignment="Center" MinWidth="18" TextAlignment="Center" Margin="0,0,8,0"/>
+                        <Border Grid.Column="2" Width="30" Height="30" CornerRadius="8" Background="{Binding Type, Converter={StaticResource StepBg}}" Margin="0,0,12,0">
+                            <v:Icon Data="{Binding Type, Converter={StaticResource StepIcon}}" Foreground="{Binding Type, Converter={StaticResource StepFg}}" Size="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <!-- clicking the text opens the editor -->
+                        <Button Grid.Column="3" Cursor="Hand" Background="Transparent" BorderThickness="0" FocusVisualStyle="{x:Null}" HorizontalContentAlignment="Stretch"
+                                Command="{Binding DataContext.ToggleStepCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" ToolTip="Click to edit this step">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="Transparent"><ContentPresenter VerticalAlignment="Center"/></Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Button>
+                        <!-- delay pill (editable) -->
+                        <Border Grid.Column="4" Background="{DynamicResource Surf}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="10,3,8,3" VerticalAlignment="Center" Margin="8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <v:Icon Data="{StaticResource I.Clock}" Size="13" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock Text="delay" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                                <TextBox Text="{Binding DelayMs, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumInput}" Width="58" Padding="4,2" Margin="6,0,4,0"
+                                         Background="Transparent" BorderBrush="Transparent" ToolTip="Delay after this step, in milliseconds (1000 ms = 1 second)"/>
+                                <TextBlock Text="ms" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource BtnIcon}" ToolTip="Duplicate step"
+                                    Command="{Binding DataContext.DuplicateStepCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                <v:Icon Data="{StaticResource I.Copy}" Size="15"/>
+                            </Button>
+                            <Button Style="{StaticResource BtnIcon}" ToolTip="Delete step"
+                                    Command="{Binding DataContext.RemoveStepCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                <v:Icon Data="{StaticResource I.Trash}" Size="15"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- expanded editor -->
+                    <Border Visibility="{Binding IsExpanded, Converter={StaticResource Vis}}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="62,12,16,14">
+                        <StackPanel>
+                            <!-- CLICK -->
+                            <StackPanel Visibility="{Binding Type, Converter={StaticResource EnumVis}, ConverterParameter=Click}">
+                                <WrapPanel>
+                                    <StackPanel Margin="0,0,22,8">
+                                        <TextBlock Style="{StaticResource Label}" Text="BUTTON"/>
+                                        <Border Style="{StaticResource SegHost}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Style="{StaticResource Seg}" Content="Left" IsChecked="{Binding Button, Converter={StaticResource Eq}, ConverterParameter=Left}"/>
+                                                <RadioButton Style="{StaticResource Seg}" Content="Right" IsChecked="{Binding Button, Converter={StaticResource Eq}, ConverterParameter=Right}"/>
+                                                <RadioButton Style="{StaticResource Seg}" Content="Middle" IsChecked="{Binding Button, Converter={StaticResource Eq}, ConverterParameter=Middle}"/>
+                                                <RadioButton Style="{StaticResource Seg}" Content="Mouse 4" IsChecked="{Binding Button, Converter={StaticResource Eq}, ConverterParameter=Back}"/>
+                                                <RadioButton Style="{StaticResource Seg}" Content="Mouse 5" IsChecked="{Binding Button, Converter={StaticResource Eq}, ConverterParameter=Forward}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,22,8">
+                                        <TextBlock Style="{StaticResource Label}" Text="ACTION"/>
+                                        <Border Style="{StaticResource SegHost}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Style="{StaticResource Seg}" Content="Click" IsChecked="{Binding ClickAction, Converter={StaticResource Eq}, ConverterParameter=Click}"/>
+                                                <RadioButton Style="{StaticResource Seg}" Content="Double-click" IsChecked="{Binding ClickAction, Converter={StaticResource Eq}, ConverterParameter=DoubleClick}"/>
+                                                <RadioButton Style="{StaticResource Seg}" Content="Hold for…" IsChecked="{Binding ClickAction, Converter={StaticResource Eq}, ConverterParameter=HoldFor}"/>
+                                                <RadioButton Style="{StaticResource Seg}" Content="Hold until released" ToolTip="Stays held until a Release step, or until the macro is stopped" IsChecked="{Binding ClickAction, Converter={StaticResource Eq}, ConverterParameter=Down}"/>
+                                                <RadioButton Style="{StaticResource Seg}" Content="Release" IsChecked="{Binding ClickAction, Converter={StaticResource Eq}, ConverterParameter=Up}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding ClickAction, Converter={StaticResource EnumVis}, ConverterParameter=HoldFor}">
+                                            <TextBlock Text="Hold for" Style="{StaticResource Body}" Foreground="{DynamicResource Muted}" Margin="0,0,8,0"/>
+                                            <TextBox Style="{StaticResource NumInput}" Text="{Binding HoldMs}"/>
+                                            <TextBlock Text="ms   (10 seconds = 10000)" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="8,0,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="WHERE"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource SegHost}" Margin="0,0,12,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Style="{StaticResource Seg}" Content="Wherever the cursor is" IsChecked="{Binding AtPoint, Converter={StaticResource Eq}, ConverterParameter=False}"/>
+                                            <RadioButton Style="{StaticResource Seg}" Content="A fixed point" IsChecked="{Binding AtPoint, Converter={StaticResource Eq}, ConverterParameter=True}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" Visibility="{Binding AtPoint, Converter={StaticResource Vis}}">
+                                        <TextBlock Text="X" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="0,0,6,0"/>
+                                        <TextBox Style="{StaticResource NumInput}" Text="{Binding X}"/>
+                                        <TextBlock Text="Y" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="10,0,6,0"/>
+                                        <TextBox Style="{StaticResource NumInput}" Text="{Binding Y}"/>
+                                        <Button Style="{StaticResource BtnAccentSoft}" Margin="10,0,0,0" Padding="10,6"
+                                                Command="{Binding DataContext.PickPointCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <v:Icon Data="{StaticResource I.Target}" Size="14" Foreground="{DynamicResource AccHi}" Margin="0,0,6,0"/>
+                                                <TextBlock Text="Pick on screen"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- KEY -->
+                            <StackPanel Visibility="{Binding Type, Converter={StaticResource EnumVis}, ConverterParameter=Key}">
+                                <WrapPanel>
+                                    <StackPanel Margin="0,0,22,4">
+                                        <TextBlock Style="{StaticResource Label}" Text="KEY"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource BtnKeycap}" Content="{Binding KeyName}"
+                                                    Command="{Binding DataContext.CaptureStepKeyCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                            <TextBlock Style="{StaticResource Sub}" Text="Click, then press the key" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,22,4">
+                                        <TextBlock Style="{StaticResource Label}" Text="ACTION"/>
+                                        <Border Style="{StaticResource SegHost}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Style="{StaticResource Seg}" Content="Tap" IsChecked="{Binding KeyAction, Converter={StaticResource Eq}, ConverterParameter=Tap}"/>
+                                                <RadioButton Style="{StaticResource Seg}" Content="Hold for…" IsChecked="{Binding KeyAction, Converter={StaticResource Eq}, ConverterParameter=HoldFor}"/>
+                                                <RadioButton Style="{StaticResource Seg}" Content="Hold until released" ToolTip="Stays held until a Release step, or until the macro is stopped" IsChecked="{Binding KeyAction, Converter={StaticResource Eq}, ConverterParameter=Down}"/>
+                                                <RadioButton Style="{StaticResource Seg}" Content="Release" IsChecked="{Binding KeyAction, Converter={StaticResource Eq}, ConverterParameter=Up}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding KeyAction, Converter={StaticResource EnumVis}, ConverterParameter=HoldFor}">
+                                            <TextBlock Text="Hold for" Style="{StaticResource Body}" Foreground="{DynamicResource Muted}" Margin="0,0,8,0"/>
+                                            <TextBox Style="{StaticResource NumInput}" Text="{Binding HoldMs}"/>
+                                            <TextBlock Text="ms   (10 seconds = 10000)" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="8,0,0,0"/>
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource Sub}" Margin="0,8,0,0" Width="380" HorizontalAlignment="Left"
+                                                   Visibility="{Binding KeyAction, Converter={StaticResource EnumVis}, ConverterParameter=Down}"
+                                                   Text="The key stays held until a Release step, or until you stop the macro. Tip: use this with Run once to hold a key for as long as the macro is on."/>
+                                    </StackPanel>
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <!-- MOVE -->
+                            <StackPanel Visibility="{Binding Type, Converter={StaticResource EnumVis}, ConverterParameter=Move}">
+                                <TextBlock Style="{StaticResource Label}" Text="MOVE THE MOUSE TO"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="X" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="0,0,6,0"/>
+                                    <TextBox Style="{StaticResource NumInput}" Text="{Binding X}"/>
+                                    <TextBlock Text="Y" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="10,0,6,0"/>
+                                    <TextBox Style="{StaticResource NumInput}" Text="{Binding Y}"/>
+                                    <Button Style="{StaticResource BtnAccentSoft}" Margin="10,0,0,0" Padding="10,6"
+                                            Command="{Binding DataContext.PickPointCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <v:Icon Data="{StaticResource I.Target}" Size="14" Foreground="{DynamicResource AccHi}" Margin="0,0,6,0"/>
+                                            <TextBlock Text="Pick on screen"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- DRAG -->
+                            <StackPanel Visibility="{Binding Type, Converter={StaticResource EnumVis}, ConverterParameter=Drag}">
+                                <TextBlock Style="{StaticResource Label}" Text="BUTTON"/>
+                                <Border Style="{StaticResource SegHost}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Seg}" Content="Left" IsChecked="{Binding Button, Converter={StaticResource Eq}, ConverterParameter=Left}"/>
+                                        <RadioButton Style="{StaticResource Seg}" Content="Right" IsChecked="{Binding Button, Converter={StaticResource Eq}, ConverterParameter=Right}"/>
+                                        <RadioButton Style="{StaticResource Seg}" Content="Middle" IsChecked="{Binding Button, Converter={StaticResource Eq}, ConverterParameter=Middle}"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Style="{StaticResource Label}" Text="FROM" Margin="0,12,0,8"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource SegHost}" Margin="0,0,12,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Style="{StaticResource Seg}" Content="Where the cursor is" IsChecked="{Binding DragFromCursor, Converter={StaticResource Eq}, ConverterParameter=True}"/>
+                                            <RadioButton Style="{StaticResource Seg}" Content="A fixed point" IsChecked="{Binding DragFromCursor, Converter={StaticResource Eq}, ConverterParameter=False}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" Visibility="{Binding DragFromCursor, Converter={StaticResource NotVis}}">
+                                        <TextBlock Text="X" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="0,0,6,0"/>
+                                        <TextBox Style="{StaticResource NumInput}" Text="{Binding X}"/>
+                                        <TextBlock Text="Y" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="10,0,6,0"/>
+                                        <TextBox Style="{StaticResource NumInput}" Text="{Binding Y}"/>
+                                        <Button Style="{StaticResource BtnAccentSoft}" Margin="10,0,0,0" Padding="10,6" Content="Pick start"
+                                                Command="{Binding DataContext.PickPointCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="TO" Margin="0,12,0,8"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="X" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="0,0,6,0"/>
+                                    <TextBox Style="{StaticResource NumInput}" Text="{Binding X2}"/>
+                                    <TextBlock Text="Y" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="10,0,6,0"/>
+                                    <TextBox Style="{StaticResource NumInput}" Text="{Binding Y2}"/>
+                                    <Button Style="{StaticResource BtnAccentSoft}" Margin="10,0,0,0" Padding="10,6" Content="Pick end"
+                                            Command="{Binding DataContext.PickDragEndCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                    <TextBlock Text="over" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="18,0,6,0"/>
+                                    <TextBox Style="{StaticResource NumInput}" Text="{Binding DragMs}"/>
+                                    <TextBlock Text="ms" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="6,0,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- SCROLL -->
+                            <StackPanel Visibility="{Binding Type, Converter={StaticResource EnumVis}, ConverterParameter=Scroll}">
+                                <TextBlock Style="{StaticResource Label}" Text="SCROLL AMOUNT"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBox Style="{StaticResource NumInput}" Text="{Binding Scroll}"/>
+                                    <TextBlock Style="{StaticResource Sub}" Text="notches. Positive scrolls up, negative scrolls down." VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- TEXT -->
+                            <StackPanel Visibility="{Binding Type, Converter={StaticResource EnumVis}, ConverterParameter=Text}">
+                                <TextBlock Style="{StaticResource Label}" Text="TEXT TO TYPE"/>
+                                <TextBox Style="{StaticResource Input}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="False"/>
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding TextEnter}" Margin="0,10,0,0" HorizontalAlignment="Left">
+                                    <TextBlock Text="Press Enter at the end" FontSize="12.5"/>
+                                </CheckBox>
+                            </StackPanel>
+
+                            <!-- WAIT -->
+                            <TextBlock Visibility="{Binding Type, Converter={StaticResource EnumVis}, ConverterParameter=Wait}" Style="{StaticResource Sub}"
+                                       Text="A pause. Set how long in the delay box on the right (1000 ms = 1 second)."/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="Shell">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===================== Title bar ===================== -->
+        <Border Grid.Row="0" Background="{DynamicResource Side}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                    <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource LogoTile}" BorderBrush="{DynamicResource LineHi}" BorderThickness="1">
+                        <v:Icon Data="{StaticResource I.Bolt}" Filled="True" Size="15" Foreground="{StaticResource LogoGrad}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="Tempo" FontSize="13" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource Btn}" Padding="10,4" Margin="0,0,6,0" VerticalAlignment="Center"
+                            Command="{Binding StopAllCommand}" ToolTip="Stops every running macro. Works from inside games too.">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Panic: stop all" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                            <Border Background="{DynamicResource Surf3}" CornerRadius="4" Padding="6,1,6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Settings.PanicText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="SettingsBtn" WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource BtnChrome}" ToolTip="Settings" Click="Settings_Click"
+                            >
+                        <v:Icon Data="{StaticResource I.Settings}" Size="16" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                    <Button WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource BtnChrome}" Click="Min_Click" ToolTip="Minimize">
+                        <v:Icon Data="{StaticResource I.Min}" Size="14" Thickness="1.4" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                    <Button WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource BtnChrome}" Click="Max_Click" ToolTip="Maximize">
+                        <v:Icon Data="{StaticResource I.Max}" Size="12" Thickness="1.6" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                    <Button WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource BtnChromeClose}" Click="Close_Click" ToolTip="Close to tray (keeps your keys working)">
+                        <v:Icon Data="{StaticResource I.Close}" Size="14" Thickness="1.4" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Settings popup -->
+        <Popup x:Name="SettingsPopup" PlacementTarget="{Binding ElementName=SettingsBtn}" Placement="Bottom" AllowsTransparency="True"
+               StaysOpen="True" IsOpen="{Binding IsSettingsOpen, Mode=TwoWay}" PopupAnimation="Fade">
+            <Border Style="{StaticResource PopupPanel}" Width="420" Padding="0">
+                <DockPanel>
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="14,8">
+                        <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource BtnGhost}" Click="Tour_Click" Padding="8,5">
+                            <TextBlock Text="Show the tour" FontSize="12"/>
+                        </Button>
+                        <Button Style="{StaticResource BtnGhost}" HorizontalAlignment="Left" Click="RestoreDefaults_Click" Padding="8,5"
+                                ToolTip="Resets these settings. Your macros are kept.">
+                            <TextBlock Text="Restore defaults" FontSize="12"/>
+                        </Button>
+                        </DockPanel>
+                    </Border>
+                    <Grid DockPanel.Dock="Top" Margin="20,14,14,10">
+                        <TextBlock Text="Settings" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <Button Style="{StaticResource BtnIcon}" HorizontalAlignment="Right" Click="CloseSettings_Click" ToolTip="Close">
+                            <v:Icon Data="{StaticResource I.Close}" Size="14" Foreground="{DynamicResource Muted}"/>
+                        </Button>
+                    </Grid>
+                    <ScrollViewer x:Name="SettingsScroll" MaxHeight="560" VerticalScrollBarVisibility="Auto" Padding="20,0,20,4">
+                        <StackPanel>
+                        <TextBlock Style="{StaticResource SetHead}" Text="APPEARANCE"/>
+                        <Border Style="{StaticResource SetGroup}">
+                            <StackPanel>
+                            <Border Style="{StaticResource SetRowLast}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource SegHost}" Background="{DynamicResource Surf}">
+                                        <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Seg}" Content="Dark" IsChecked="{Binding Settings.Theme, Converter={StaticResource Eq}, ConverterParameter=0}"/>
+                                        <RadioButton Style="{StaticResource Seg}" Content="Light" IsChecked="{Binding Settings.Theme, Converter={StaticResource Eq}, ConverterParameter=1}"/>
+                                        <RadioButton Style="{StaticResource Seg}" Content="Windows" IsChecked="{Binding Settings.Theme, Converter={StaticResource Eq}, ConverterParameter=2}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Style="{StaticResource SetTitle}" Text="Theme"/>
+                                </DockPanel>
+                            </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource SetHead}" Text="SHORTCUTS"/>
+                        <Border Style="{StaticResource SetGroup}">
+                            <StackPanel>
+                            <Border Style="{StaticResource SetRow}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource BtnKeycap}" Content="{Binding Settings.PanicText}" Command="{Binding CapturePanicCommand}" VerticalAlignment="Center" ToolTip="Click, then press a key"/>
+                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Settings.PanicNeedsCtrl}" Margin="0,0,12,0" ToolTip="Only works while Ctrl is held">
+                                        <TextBlock Text="Ctrl +" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                                    </CheckBox>
+                                    <TextBlock Style="{StaticResource SetTitle}" Text="Stop all (panic)"/>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource SetRow}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource BtnKeycap}" Content="{Binding Settings.ArmText}" Command="{Binding CaptureArmCommand}" VerticalAlignment="Center" ToolTip="Click, then press a key"/>
+                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Settings.ArmNeedsCtrl}" Margin="0,0,12,0" ToolTip="Only works while Ctrl is held">
+                                        <TextBlock Text="Ctrl +" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                                    </CheckBox>
+                                    <TextBlock Style="{StaticResource SetTitle}" Text="Triggers on / off"/>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource SetRowLast}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource BtnKeycap}" Content="{Binding Settings.OverlayKeyText}" Command="{Binding CaptureOverlayCommand}" VerticalAlignment="Center" ToolTip="Click, then press a key"/>
+                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Settings.OverlayNeedsCtrl}" Margin="0,0,12,0" ToolTip="Only works while Ctrl is held">
+                                        <TextBlock Text="Ctrl +" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                                    </CheckBox>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource SetTitle}" Text="Use the overlay"/>
+                                        <TextBlock Style="{StaticResource SetSub}" Text="Makes it clickable, press again to go back"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource SetHead}" Text="WHILE RUNNING"/>
+                        <Border Style="{StaticResource SetGroup}">
+                            <StackPanel>
+                            <Border Style="{StaticResource SetRow}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Settings.Sounds}" HorizontalAlignment="Stretch">
+                                    <StackPanel>
+                                    <TextBlock Style="{StaticResource SetTitle}" Text="Sounds"/>
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                            <Border Style="{StaticResource SetRowLast}">
+                                <StackPanel>
+                                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Settings.Overlay}" HorizontalAlignment="Stretch">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SetTitle}" Text="In-game overlay"/>
+                                        </StackPanel>
+                                    </CheckBox>
+                                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Settings.OverlayAlways}" HorizontalAlignment="Stretch" Margin="0,10,0,0"
+                                              Visibility="{Binding Settings.Overlay, Converter={StaticResource Vis}}">
+                                        <TextBlock Text="Always show it, not just while something runs" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                                    </CheckBox>
+                                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Settings.OverlayClock}" HorizontalAlignment="Stretch" Margin="0,10,0,0"
+                                              Visibility="{Binding Settings.Overlay, Converter={StaticResource Vis}}">
+                                        <TextBlock Text="Show the time of day" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                                    </CheckBox>
+                                    <Grid Margin="0,10,0,0" Visibility="{Binding Settings.Overlay, Converter={StaticResource Vis}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="62"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="44"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition/>
+                                            <RowDefinition/>
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="Opacity" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                                        <Slider Grid.Column="1" Style="{StaticResource SpeedSlider}" Minimum="0.3" Maximum="1" Value="{Binding Settings.OverlayOpacity}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                   Text="{Binding Settings.OverlayOpacity, StringFormat={}{0:P0}}"/>
+                                        <TextBlock Grid.Row="1" Text="Size" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,8,0,0"/>
+                                        <Slider Grid.Row="1" Grid.Column="1" Style="{StaticResource SpeedSlider}" Minimum="0.7" Maximum="1.5" Value="{Binding Settings.OverlayScale}" VerticalAlignment="Center" Margin="0,8,0,0"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="2" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,8,0,0"
+                                                   Text="{Binding Settings.OverlayScale, StringFormat={}{0:P0}}"/>
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource SetSub}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding Settings.Overlay, Converter={StaticResource Vis}}"
+                                               Text="{Binding Settings.OverlayKeyText, StringFormat='Press {0} in game to click it and drag it anywhere.'}"/>
+                                </StackPanel>
+                            </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource SetHead}" Text="WINDOWS"/>
+                        <Border Style="{StaticResource SetGroup}">
+                            <StackPanel>
+                            <Border Style="{StaticResource SetRow}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Settings.CloseToTray}" HorizontalAlignment="Stretch">
+                                    <StackPanel>
+                                    <TextBlock Style="{StaticResource SetTitle}" Text="Close to tray"/>
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                            <Border Style="{StaticResource SetRow}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Settings.StartWithWindows}" HorizontalAlignment="Stretch">
+                                    <StackPanel>
+                                    <TextBlock Style="{StaticResource SetTitle}" Text="Start with Windows"/>
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                            <Border Style="{StaticResource SetRow}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Settings.RunAsAdmin}" HorizontalAlignment="Stretch">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource SetTitle}" Text="Run as administrator"/>
+                                        <TextBlock Style="{StaticResource SetSub}" Text="Only needed for games that run as admin."/>
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                            <Border Style="{StaticResource SetRow}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Settings.CheckUpdates}" HorizontalAlignment="Stretch">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource SetTitle}" Text="Check for updates"/>
+                                        <TextBlock Style="{StaticResource SetSub}" Text="Asks GitHub once a day. Installs only when you click Update."/>
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                            <Border Style="{StaticResource SetRowLast}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource BtnAccentSoft}" Padding="12,6" VerticalAlignment="Center"
+                                            Command="{Binding UpdateNowCommand}" Content="{Binding UpdateButtonText}" IsEnabled="{Binding IsUpdating, Converter={StaticResource Not}}"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource SetTitle}" Text="{Binding VersionText}"/>
+                                        <TextBlock Style="{StaticResource SetSub}" Text="{Binding UpdateStatus}" Visibility="{Binding UpdateStatus, Converter={StaticResource NullVis}}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            </StackPanel>
+                        </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Popup>
+
+        <!-- ===================== Body ===================== -->
+        <v:TimersView Grid.Row="1" DataContext="{Binding Timers}" Visibility="{Binding DataContext.Mode, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumVis}, ConverterParameter=2}"/>
+        <v:NotesView Grid.Row="1" DataContext="{Binding Notes}" Visibility="{Binding DataContext.Mode, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumVis}, ConverterParameter=1}"/>
+        <Grid Grid.Row="1" Visibility="{Binding Mode, Converter={StaticResource EnumVis}, ConverterParameter=0}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ============ Sidebar ============ -->
+            <Border Grid.Column="0" Background="{DynamicResource Side}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+                <DockPanel Margin="16">
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+                        <v:ModeSwitch HorizontalAlignment="Left"/>
+                        <Button x:Name="NewBtn" Style="{StaticResource BtnAccentSoft}" HorizontalAlignment="Right" Width="34" Height="32" Padding="0" Click="New_Click" ToolTip="New macro"
+                                IsHitTestVisible="{Binding IsNewMenuOpen, Converter={StaticResource Not}}">
+                            <v:Icon Data="{StaticResource I.Plus}" Size="14" Thickness="2.4" Foreground="{DynamicResource AccHi}"/>
+                        </Button>
+                        <Popup PlacementTarget="{Binding ElementName=NewBtn}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False"
+                               IsOpen="{Binding IsNewMenuOpen, Mode=TwoWay}" PopupAnimation="Fade" HorizontalOffset="-133">
+                            <Border Style="{StaticResource PopupPanel}" Width="300">
+                                <StackPanel>
+                                    <TextBlock Text="What do you want to make?" FontSize="13.5" FontWeight="SemiBold" Margin="2,0,0,12"/>
+                                    <Button Style="{StaticResource MenuRow}" Command="{Binding NewMacroCommand}" CommandParameter="Sequence">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource AccD}" Margin="0,0,12,0">
+                                                <v:Icon Data="{StaticResource I.Key}" Foreground="{DynamicResource Acc}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel>
+                                                <TextBlock Text="Macro" FontSize="13" FontWeight="Medium"/>
+                                                <TextBlock Text="A chain of clicks, keys and waits" Style="{StaticResource Sub}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource MenuRow}" Command="{Binding NewMacroCommand}" CommandParameter="Clicker" Margin="0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource OnD}" Margin="0,0,12,0">
+                                                <v:Icon Data="{StaticResource I.Mouse}" Foreground="{DynamicResource On}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel>
+                                                <TextBlock Text="Auto clicker" FontSize="13" FontWeight="Medium"/>
+                                                <TextBlock Text="Clicks over and over at a set speed" Style="{StaticResource Sub}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
+
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBox x:Name="SearchBox" Style="{StaticResource Input}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="30,7,9,7" Background="{DynamicResource Surf}"/>
+                        <v:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource Dim}" HorizontalAlignment="Left" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                        <TextBlock Text="Search macros" Foreground="{DynamicResource Dim}" FontSize="12.5" Margin="31,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+
+                    <v:StatusCards DockPanel.Dock="Bottom"/>
+                    <UniformGrid DockPanel.Dock="Bottom" Columns="2" Margin="0,8,0,0">
+                        <Button Style="{StaticResource Btn}" Margin="0,0,4,0" Padding="8,7" Command="{Binding ImportCommand}" ToolTip="Add macros from a .tempo file">
+                            <StackPanel Orientation="Horizontal">
+                                <v:Icon Data="{StaticResource I.Import}" Size="14" Foreground="{DynamicResource Muted}" Margin="0,0,6,0"/>
+                                <TextBlock Text="Import" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Btn}" Margin="4,0,0,0" Padding="8,7" Command="{Binding ExportCommand}" ToolTip="Save all macros to a .tempo file (right-click a macro to export just that one)">
+                            <StackPanel Orientation="Horizontal">
+                                <v:Icon Data="{StaticResource I.Export}" Size="14" Foreground="{DynamicResource Muted}" Margin="0,0,6,0"/>
+                                <TextBlock Text="Export" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                    <v:PickBar DockPanel.Dock="Bottom"/>
+
+                    <!-- the list -->
+                    <ListBox ItemsSource="{Binding MacrosView}" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0"
+                             ItemContainerStyle="{StaticResource MacroListItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Padding="0">
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="ListBox">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ListBox.Template>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type core:Macro}">
+                                <Grid Background="Transparent" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListBox}}" v:Pick.Row="True">
+                                    <Grid.ContextMenu>
+                                        <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                                            <MenuItem Header="Duplicate" Command="{Binding DuplicateCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                            <MenuItem Header="Export this macro…" Command="{Binding ExportCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                            <MenuItem Header="Start / stop now" Command="{Binding ToggleRunCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                            <MenuItem Header="Select several…" Command="{Binding StartPickingCommand}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Delete…" Foreground="{DynamicResource Red}" Click="DeleteFromList_Click" Tag="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                        </ContextMenu>
+                                    </Grid.ContextMenu>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal">
+                                    <v:PickDot/>
+                                    <Border Width="36" Height="36" CornerRadius="9" Background="{DynamicResource Surf2}" Margin="0,0,12,0">
+                                        <v:Icon Data="{Binding Kind, Converter={StaticResource StepIcon}}" Size="18" Foreground="{DynamicResource Acc}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                            <TextBlock Text="{Binding TriggerSummary}" FontSize="11.5" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="  · same key" FontSize="11.5" Foreground="{DynamicResource Red}" Visibility="{Binding HasClash, Converter={StaticResource Vis}}"
+                                                       ToolTip="{Binding ClashText}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <Ellipse Grid.Column="2" Width="8" Height="8" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{DynamicResource Dim}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Armed}" Value="False">
+                                                        <Setter Property="Fill" Value="Transparent"/>
+                                                        <Setter Property="Stroke" Value="{DynamicResource Dim}"/>
+                                                        <Setter Property="ToolTip" Value="Switched off"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                        <Setter Property="Fill" Value="{DynamicResource On}"/>
+                                                        <Setter Property="Effect">
+                                                            <Setter.Value>
+                                                                <DropShadowEffect Color="#3DDC97" BlurRadius="8" ShadowDepth="0" Opacity="0.9"/>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- ============ Empty state ============ -->
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding Selected, Converter={StaticResource NotVis}}">
+                <Border Width="56" Height="56" CornerRadius="14" Background="{StaticResource LogoTile}" BorderBrush="{DynamicResource LineHi}" BorderThickness="1.5" HorizontalAlignment="Center">
+                    <v:Icon Data="{StaticResource I.Bolt}" Filled="True" Size="36" Foreground="{StaticResource LogoGrad}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="No macro selected" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,16,0,6"/>
+                <TextBlock Text="Make one with the New button, or import a .tempo file." Style="{StaticResource Sub}" HorizontalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- ============ Editor ============ -->
+            <DockPanel Grid.Column="1" Margin="32,26,32,22" DataContext="{Binding Selected}" Visibility="{Binding Converter={StaticResource Vis}}">
+                <!-- header -->
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBox Style="{StaticResource TitleInput}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="Click to rename"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <Border CornerRadius="6" Background="{DynamicResource OnD}" Padding="8,2" Margin="0,0,8,0" Visibility="{Binding IsRunning, Converter={StaticResource Vis}}">
+                                <TextBlock Text="RUNNING" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource On}"/>
+                            </Border>
+                            <TextBlock Text="{Binding Subtitle}" FontSize="12.5" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource Btn}" Margin="0,0,10,0" Command="{Binding DataContext.TestRunCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                ToolTip="Runs one pass after a 3 second countdown, so you can switch to your game first">
+                            <StackPanel Orientation="Horizontal">
+                                <v:Icon Data="{StaticResource I.Play}" Filled="True" Size="13" Foreground="{DynamicResource Text}" Margin="0,0,8,0"/>
+                                <TextBlock Text="{Binding DataContext.TestText, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </StackPanel>
+                        </Button>
+                        <Border Background="{DynamicResource Surf}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="14,5,10,5" Margin="0,0,10,0"
+                                ToolTip="When off, this macro's key does nothing and types normally">
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Armed}">
+                                <TextBlock Text="Enabled" FontSize="12.5" FontWeight="Medium"/>
+                            </CheckBox>
+                        </Border>
+                        <Button Style="{StaticResource BtnDanger}" Padding="10,9" Click="DeleteMacro_Click" ToolTip="Delete this macro">
+                            <v:Icon Data="{StaticResource I.Trash}" Size="15" Foreground="{DynamicResource Red}"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- activation + playback -->
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Activation"/>
+                            <TextBlock Style="{StaticResource Sub}" Text="How this macro turns on" Margin="0,3,0,10"/>
+                            <TextBlock Style="{StaticResource Label}" Text="TRIGGER"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource BtnKeycap}" Content="{Binding TriggerKeyText}"
+                                        Command="{Binding DataContext.CaptureTriggerCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                <TextBlock Style="{StaticResource Sub}" VerticalAlignment="Center" Margin="10,0,0,0" Width="230" HorizontalAlignment="Left"
+                                           Text="Click, then press any key or mouse button (Esc cancels)"/>
+                            </StackPanel>
+                            <Border Background="{DynamicResource RedSoft}" BorderBrush="{DynamicResource RedLine}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,10,0,0"
+                                    Visibility="{Binding HasClash, Converter={StaticResource Vis}}">
+                                <TextBlock Text="{Binding ClashText}" Foreground="{DynamicResource Red}" FontSize="12" TextWrapping="Wrap"/>
+                            </Border>
+                            <TextBlock Style="{StaticResource Label}" Text="MODE" Margin="0,14,0,8"/>
+                            <Border Style="{StaticResource SegHost}">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource Seg}" Content="Press to toggle" ToolTip="Press once to start, press again to stop"
+                                                 IsChecked="{Binding TriggerMode, Converter={StaticResource Eq}, ConverterParameter=Toggle}"/>
+                                    <RadioButton Style="{StaticResource Seg}" Content="Hold to run" ToolTip="Runs only while you hold the key down"
+                                                 IsChecked="{Binding TriggerMode, Converter={StaticResource Eq}, ConverterParameter=Hold}"/>
+                                    <RadioButton Style="{StaticResource Seg}" Content="Double-press" ToolTip="Press twice quickly to start, twice again to stop"
+                                                 IsChecked="{Binding TriggerMode, Converter={StaticResource Eq}, ConverterParameter=DoublePress}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Playback"/>
+                            <TextBlock Style="{StaticResource Sub}" Text="What happens once it is on" Margin="0,3,0,10"/>
+                            <!-- sequence: repeat -->
+                            <StackPanel Visibility="{Binding IsClicker, Converter={StaticResource NotVis}}">
+                                <TextBlock Style="{StaticResource Label}" Text="REPEAT"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource SegHost}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Style="{StaticResource Seg}" Content="Loop until off" IsChecked="{Binding Repeat, Converter={StaticResource Eq}, ConverterParameter=Loop}"/>
+                                            <RadioButton Style="{StaticResource Seg}" Content="Run once" IsChecked="{Binding Repeat, Converter={StaticResource Eq}, ConverterParameter=Once}"/>
+                                            <RadioButton Style="{StaticResource Seg}" Content="Repeat N times" IsChecked="{Binding Repeat, Converter={StaticResource Eq}, ConverterParameter=Times}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBox Style="{StaticResource NumInput}" Width="56" Margin="10,0,0,0" Text="{Binding RepeatCount}"
+                                             Visibility="{Binding Repeat, Converter={StaticResource EnumVis}, ConverterParameter=Times}"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <!-- clicker: stop after -->
+                            <StackPanel Visibility="{Binding IsClicker, Converter={StaticResource Vis}}">
+                                <TextBlock Style="{StaticResource Label}" Text="STOP AFTER"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource SegHost}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Style="{StaticResource Seg}" Content="Never" IsChecked="{Binding StopAfterCount, Converter={StaticResource Eq}, ConverterParameter=False}"/>
+                                            <RadioButton Style="{StaticResource Seg}" Content="A number of clicks" IsChecked="{Binding StopAfterCount, Converter={StaticResource Eq}, ConverterParameter=True}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBox Style="{StaticResource NumInput}" Margin="10,0,0,0" Text="{Binding ClickCount}"
+                                             Visibility="{Binding StopAfterCount, Converter={StaticResource Vis}}"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <DockPanel Margin="0,16,0,0">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Visibility="{Binding StopAfterTime, Converter={StaticResource Vis}}" Margin="0,0,12,0">
+                                        <TextBox Style="{StaticResource NumInput}" Width="64" Text="{Binding LimitSeconds}"/>
+                                        <TextBlock Text="s" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StopAfterTime}"/>
+                                </StackPanel>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Time limit" FontSize="12.5" FontWeight="Medium"/>
+                                    <TextBlock Style="{StaticResource Sub}" Text="Stops by itself after this many seconds"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Jitter}" Margin="0,16,0,0" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="Random delay jitter" FontSize="12.5" FontWeight="Medium"/>
+                                    <TextBlock Style="{StaticResource Sub}" Text="Adds ±15% to each wait so timing looks human"/>
+                                </StackPanel>
+                            </CheckBox>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ===== Auto clicker card ===== -->
+                <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Visibility="{Binding IsClicker, Converter={StaticResource Vis}}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Clicking"/>
+                        <TextBlock Style="{StaticResource Sub}" Text="Set how fast, which button and where" Margin="0,3,0,10"/>
+                        <WrapPanel>
+                            <StackPanel Margin="0,0,24,6">
+                                <TextBlock Style="{StaticResource Label}" Text="BUTTON"/>
+                                <Border Style="{StaticResource SegHost}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Seg}" Content="Left" IsChecked="{Binding ClickButton, Converter={StaticResource Eq}, ConverterParameter=Left}"/>
+                                        <RadioButton Style="{StaticResource Seg}" Content="Right" IsChecked="{Binding ClickButton, Converter={StaticResource Eq}, ConverterParameter=Right}"/>
+                                        <RadioButton Style="{StaticResource Seg}" Content="Middle" IsChecked="{Binding ClickButton, Converter={StaticResource Eq}, ConverterParameter=Middle}"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,24,6">
+                                <TextBlock Style="{StaticResource Label}" Text="SPEED AS"/>
+                                <Border Style="{StaticResource SegHost}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Seg}" Content="Clicks per second" IsChecked="{Binding SpeedAsDelay, Converter={StaticResource Eq}, ConverterParameter=False}"/>
+                                        <RadioButton Style="{StaticResource Seg}" Content="Delay between clicks" IsChecked="{Binding SpeedAsDelay, Converter={StaticResource Eq}, ConverterParameter=True}"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <Border Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,10,0,14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,28,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBox Text="{Binding SpeedValueText, UpdateSourceTrigger=LostFocus}" FontSize="34" FontWeight="Bold"
+                                             Foreground="{DynamicResource Text}" Background="Transparent" BorderThickness="0" CaretBrush="{DynamicResource Text}" MinWidth="60"
+                                             VerticalAlignment="Center" ToolTip="Type an exact number" KeyDown="SpeedBox_KeyDown"/>
+                                    <TextBlock Text="{Binding SpeedUnitText}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="8,6,0,0"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding SpeedEquivText}" FontSize="11.5" Foreground="{DynamicResource Dim}" Margin="2,2,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <Slider Style="{StaticResource SpeedSlider}" Value="{Binding SpeedSlider}"/>
+                                    <Grid Margin="0,6,0,0">
+                                        <TextBlock Text="1 per 60 s" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource Dim}"/>
+                                        <TextBlock Text="As fast as possible (1000/s)" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource Dim}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource Label}" Text="CLICK WHERE"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Style="{StaticResource SegHost}" Margin="0,0,12,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource Seg}" Content="Wherever the cursor is" IsChecked="{Binding ClickAtPoint, Converter={StaticResource Eq}, ConverterParameter=False}"/>
+                                    <RadioButton Style="{StaticResource Seg}" Content="A fixed point" IsChecked="{Binding ClickAtPoint, Converter={StaticResource Eq}, ConverterParameter=True}"/>
+                                </StackPanel>
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding ClickAtPoint, Converter={StaticResource Vis}}">
+                                <TextBlock Text="X" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="0,0,6,0"/>
+                                <TextBox Style="{StaticResource NumInput}" Text="{Binding ClickX}"/>
+                                <TextBlock Text="Y" Style="{StaticResource Body}" Foreground="{DynamicResource Dim}" Margin="10,0,6,0"/>
+                                <TextBox Style="{StaticResource NumInput}" Text="{Binding ClickY}"/>
+                            </StackPanel>
+                            <Button Style="{StaticResource BtnAccentSoft}" Margin="10,0,0,0" Padding="10,7"
+                                    Command="{Binding DataContext.PickPointCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                <StackPanel Orientation="Horizontal">
+                                    <v:Icon Data="{StaticResource I.Target}" Size="14" Foreground="{DynamicResource AccHi}" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Pick point on screen"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===== Steps card ===== -->
+                <Border Style="{StaticResource Card}" Visibility="{Binding IsClicker, Converter={StaticResource NotVis}}" Padding="18,16,18,14">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Steps"/>
+                                <TextBlock Style="{StaticResource Sub}" Text="Runs top to bottom. Click a step to edit it." Margin="0,3,0,0"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button Style="{StaticResource BtnDanger}" Padding="12,8,14,8" Margin="0,0,8,0"
+                                        Command="{Binding DataContext.RecordCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        ToolTip="Hides Tempo and records your real clicks and key presses. Press F12 to stop.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="9" Height="9" Fill="{DynamicResource Red}" Margin="0,0,8,0"/>
+                                        <TextBlock Text="Record"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="AddStepBtn" Style="{StaticResource BtnAccentSoft}" Padding="12,8,14,8" Click="AddStep_Click"
+                                        IsHitTestVisible="{Binding DataContext.IsAddStepOpen, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Not}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <v:Icon Data="{StaticResource I.Plus}" Size="14" Thickness="2.4" Foreground="{DynamicResource AccHi}" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Add step"/>
+                                    </StackPanel>
+                                </Button>
+                                <Popup x:Name="AddStepPopup" PlacementTarget="{Binding ElementName=AddStepBtn}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade"
+                                       IsOpen="{Binding DataContext.IsAddStepOpen, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}">
+                                    <Border Style="{StaticResource PopupPanel}" Width="600" Padding="18">
+                                        <StackPanel x:Name="AddStepMenu">
+                                            <TextBlock Text="Add a step" FontSize="16" FontWeight="Bold" Margin="0,0,0,14"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Popup>
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="2,6,0,0">
+                            <v:Icon Data="{StaticResource I.Loop}" Size="14" Foreground="{DynamicResource Dim}" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding LoopNote}" FontSize="11.5" Foreground="{DynamicResource Dim}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Grid>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="StepsScroll">
+                                <ItemsControl ItemsSource="{Binding Steps}" ItemTemplate="{StaticResource StepTemplate}" Margin="0,0,6,0"/>
+                            </ScrollViewer>
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding Steps.Count, Converter={StaticResource NotVis}}">
+                                <TextBlock Text="No steps yet" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                <TextBlock Style="{StaticResource Sub}" Text="Use Add step to build one by hand, or Record to copy what you do." HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </DockPanel>
+
+            <!-- toast -->
+            <Border Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,26" Background="{DynamicResource Surf2}"
+                    BorderBrush="{DynamicResource LineHi}" BorderThickness="1" CornerRadius="10" Padding="16,10" MaxWidth="560"
+                    Visibility="{Binding Toast, Converter={StaticResource Vis}}" IsHitTestVisible="False">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="24" ShadowDepth="6" Direction="270" Opacity="0.5" Color="Black"/>
+                </Border.Effect>
+                <TextBlock Text="{Binding Toast}" FontSize="12.5" TextWrapping="Wrap"/>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

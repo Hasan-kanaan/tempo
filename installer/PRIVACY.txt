@@ -1,0 +1,48 @@
+Tempo - privacy and how it works
+================================
+
+Tempo is a macro and auto clicker for Windows, with game notes, timers and
+an in-game overlay.
+
+What Tempo reads
+- To notice your trigger keys (for example F6), Tempo listens to key presses
+  and mouse buttons while it is running. It only compares each press against
+  your trigger, timer, panic, overlay and on/off keys, then forgets it.
+- While you are recording a macro, the keys and clicks you make are turned
+  into macro steps. Recording only happens after you press Record, and stops
+  when you press F12.
+- The "Pick on screen" tool takes a screenshot of your screen so you can click
+  an exact spot. The screenshot stays in memory and is thrown away right after.
+- If you link a notes folder to a game, Tempo checks the names of running
+  programs every few seconds to see if that game is open. Nothing is saved.
+
+What Tempo stores
+- Everything stays in %AppData%\Tempo on your own PC:
+  tempo.json (macros and settings), notes\ (your notes and pictures) and
+  timers.json (timers and counters).
+- Key presses are never saved, except as steps in macros you record yourself.
+- Notes are saved as plain formatted text (RTF). They can't contain anything
+  that runs.
+
+What Tempo sends
+- Only the update check. Once a day Tempo asks GitHub
+  (api.github.com/repos/Hasan-kanaan/tempo) whether a newer version is out.
+  This is a normal web request, like opening a web page: GitHub sees your IP
+  address, and nothing about you, your macros or your notes is included.
+- Updates only install when you click Update. The download must come from
+  Tempo's GitHub releases and match the checksum published with the release,
+  or it is refused.
+- You can turn the update check off in Settings > Check for updates.
+- Tempo has no accounts, no analytics and no tracking.
+
+Unsigned app
+- Tempo is not code-signed, so Windows SmartScreen may say it is from an
+  "unknown publisher" the first time. Click "More info" and "Run anyway".
+
+Games
+- Some online games do not allow macros or auto clickers. Check a game's
+  rules before using Tempo with it. You are responsible for how you use it.
+
+Uninstalling
+- Use "Add or remove programs" in Windows settings. Your data stays in
+  %AppData%\Tempo in case you reinstall; delete that folder to remove it too.

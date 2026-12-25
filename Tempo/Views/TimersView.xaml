@@ -1,0 +1,430 @@
+<UserControl x:Class="Tempo.Views.TimersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Tempo.Views"
+             xmlns:core="clr-namespace:Tempo.Core">
+    <UserControl.Resources>
+        <Style x:Key="Preset" TargetType="Button" BasedOn="{StaticResource Btn}">
+            <Setter Property="Padding" Value="12,5"/>
+            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+            <Setter Property="Command" Value="{Binding DataContext.SetPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+        </Style>
+        <!-- big hh / mm / ss boxes that look like the clock itself -->
+        <Style x:Key="BigNum" TargetType="TextBox">
+            <Setter Property="FontSize" Value="60"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontFamily" Value="{StaticResource UiDisplay}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Text}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource Acc}"/>
+            <Setter Property="Width" Value="96"/>
+            <Setter Property="MaxLength" Value="2"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="IBeam"/>
+            <EventSetter Event="GotKeyboardFocus" Handler="Num_Focus"/>
+            <EventSetter Event="PreviewMouseLeftButtonDown" Handler="Num_Mouse"/>
+            <EventSetter Event="PreviewTextInput" Handler="Num_Text"/>
+            <EventSetter Event="KeyDown" Handler="Num_Key"/>
+            <EventSetter Event="PreviewLostKeyboardFocus" Handler="Num_Leave"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="B" CornerRadius="10" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Padding="0,0,0,4">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Surf2}"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Surf2}"/>
+                                <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Acc}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="BigColon" TargetType="TextBlock">
+            <Setter Property="Text" Value=":"/>
+            <Setter Property="FontSize" Value="52"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontFamily" Value="{StaticResource UiDisplay}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
+            <Setter Property="Margin" Value="2,0,2,8"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="BigUnit" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ Sidebar ============ -->
+        <Border Background="{DynamicResource Side}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="16">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+                    <v:ModeSwitch HorizontalAlignment="Left"/>
+                    <Button x:Name="NewBtn" Style="{StaticResource BtnAccentSoft}" HorizontalAlignment="Right" Width="34" Height="32" Padding="0" ToolTip="New timer"
+                            Click="New_Click" IsHitTestVisible="{Binding IsNewMenuOpen, Converter={StaticResource Not}}">
+                        <v:Icon Data="{StaticResource I.Plus}" Size="14" Thickness="2.4" Foreground="{DynamicResource AccHi}"/>
+                    </Button>
+                    <Popup PlacementTarget="{Binding ElementName=NewBtn}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False"
+                           IsOpen="{Binding IsNewMenuOpen, Mode=TwoWay}" PopupAnimation="Fade" HorizontalOffset="-133">
+                        <Border Style="{StaticResource PopupPanel}" Width="300">
+                            <StackPanel>
+                                <TextBlock Text="What do you want to make?" FontSize="13.5" FontWeight="SemiBold" Margin="2,0,0,12"/>
+                                <Button Style="{StaticResource MenuRow}" Command="{Binding NewCommand}" CommandParameter="Countdown">
+                                    <DockPanel>
+                                        <v:Icon Data="{StaticResource I.Clock}" Size="18" Foreground="{DynamicResource AccHi}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                        <StackPanel>
+                                            <TextBlock Text="Timer" FontWeight="SemiBold"/>
+                                            <TextBlock Style="{StaticResource Sub}" Text="Counts down once, e.g. 10 minutes"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <Button Style="{StaticResource MenuRow}" Command="{Binding NewCommand}" CommandParameter="Repeat">
+                                    <DockPanel>
+                                        <v:Icon Data="{StaticResource I.Repeat}" Size="18" Foreground="{DynamicResource AccHi}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                        <StackPanel>
+                                            <TextBlock Text="Reminder" FontWeight="SemiBold"/>
+                                            <TextBlock Style="{StaticResource Sub}" Text="Counts down, then starts again, e.g. every 3 hours"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <Button Style="{StaticResource MenuRow}" Command="{Binding NewCommand}" CommandParameter="Stopwatch">
+                                    <DockPanel>
+                                        <v:Icon Data="{StaticResource I.Stopwatch}" Size="18" Foreground="{DynamicResource AccHi}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                        <StackPanel>
+                                            <TextBlock Text="Stopwatch" FontWeight="SemiBold"/>
+                                            <TextBlock Style="{StaticResource Sub}" Text="Counts up until you stop it, with laps"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <Button Style="{StaticResource MenuRow}" Command="{Binding NewCommand}" CommandParameter="Counter" Margin="0">
+                                    <DockPanel>
+                                        <v:Icon Data="{StaticResource I.Hash}" Size="18" Foreground="{DynamicResource AccHi}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                        <StackPanel>
+                                            <TextBlock Text="Counter" FontWeight="SemiBold"/>
+                                            <TextBlock Style="{StaticResource Sub}" Text="Count anything with a click or a key"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                </Grid>
+
+                <v:StatusCards DockPanel.Dock="Bottom"/>
+                <v:PickBar DockPanel.Dock="Bottom" Visibility="{Binding HasTimers, Converter={StaticResource Vis}}"/>
+                <ListBox ItemsSource="{Binding Timers}" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0"
+                         ItemContainerStyle="{StaticResource MacroListItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Padding="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type core:TimerItem}">
+                            <DockPanel Background="Transparent" v:Pick.Row="True">
+                                <v:PickDot DockPanel.Dock="Left"/>
+                                <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="8" Background="{DynamicResource AccD}" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <Grid>
+                                        <v:Icon Size="15" Foreground="{DynamicResource AccHi}" Data="{StaticResource I.Clock}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Visibility="{Binding Kind, Converter={StaticResource EnumVis}, ConverterParameter=Countdown}"/>
+                                        <v:Icon Size="15" Foreground="{DynamicResource AccHi}" Data="{StaticResource I.Repeat}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Visibility="{Binding Kind, Converter={StaticResource EnumVis}, ConverterParameter=Repeat}"/>
+                                        <v:Icon Size="15" Foreground="{DynamicResource AccHi}" Data="{StaticResource I.Hash}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Visibility="{Binding Kind, Converter={StaticResource EnumVis}, ConverterParameter=Counter}"/>
+                                        <v:Icon Size="15" Foreground="{DynamicResource AccHi}" Data="{StaticResource I.Stopwatch}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Visibility="{Binding Kind, Converter={StaticResource EnumVis}, ConverterParameter=Stopwatch}"/>
+                                    </Grid>
+                                </Border>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Display}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccHi}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsAlerting}" Value="True">
+                                                    <Setter Property="Foreground" Value="#FFC94D"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Summary}" FontSize="11.5" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- ============ Empty state ============ -->
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="380"
+                    Visibility="{Binding HasTimers, Converter={StaticResource NotVis}}">
+            <Border Width="56" Height="56" CornerRadius="14" Background="{DynamicResource AccD}" HorizontalAlignment="Center">
+                <v:Icon Data="{StaticResource I.Clock}" Size="26" Foreground="{DynamicResource AccHi}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="Timers, reminders, stopwatches and counters" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,14,0,6"/>
+            <TextBlock Style="{StaticResource Sub}" TextAlignment="Center" TextWrapping="Wrap"
+                       Text="A 10 minute timer, a reminder every 3 hours, a stopwatch, or a counter you bump with a key. Alerts show in game too."/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                <Button Style="{StaticResource BtnPrimary}" Padding="14,8" Content="Timer" Command="{Binding NewCommand}" CommandParameter="Countdown"/>
+                <Button Style="{StaticResource BtnAccentSoft}" Padding="14,8" Margin="8,0" Content="Reminder" Command="{Binding NewCommand}" CommandParameter="Repeat"/>
+                <Button Style="{StaticResource BtnAccentSoft}" Padding="14,8" Margin="0,0,8,0" Content="Stopwatch" Command="{Binding NewCommand}" CommandParameter="Stopwatch"/>
+                <Button Style="{StaticResource BtnAccentSoft}" Padding="14,8" Content="Counter" Command="{Binding NewCommand}" CommandParameter="Counter"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- ============ Editor ============ -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding Selected, Converter={StaticResource NullVis}}">
+            <StackPanel Margin="32,26,32,24" DataContext="{Binding Selected}" MaxWidth="760" HorizontalAlignment="Stretch">
+                <!-- title -->
+                <Grid Margin="0,0,0,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBox x:Name="NameBox" Style="{StaticResource TitleInput}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="Click to rename" KeyDown="Name_Key"/>
+                        <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,0" Text="{Binding Summary}"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Style="{StaticResource BtnDanger}" Padding="10,9" VerticalAlignment="Center" ToolTip="Delete"
+                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                        <v:Icon Data="{StaticResource I.Trash}" Size="15" Foreground="{DynamicResource Red}"/>
+                    </Button>
+                </Grid>
+
+                <!-- big display -->
+                <Border Style="{StaticResource Card}" Padding="24,22" Margin="0,0,0,16">
+                    <StackPanel>
+                        <!-- length editor: shown while the timer is stopped and reset -->
+                        <StackPanel HorizontalAlignment="Center" Visibility="{Binding IsSetting, Converter={StaticResource Vis}}">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <StackPanel>
+                                    <TextBox Style="{StaticResource BigNum}" Text="{Binding Hours, StringFormat=00}" ToolTip="Hours"/>
+                                    <TextBlock Style="{StaticResource BigUnit}" Text="hours"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource BigColon}"/>
+                                <StackPanel>
+                                    <TextBox Style="{StaticResource BigNum}" Text="{Binding Minutes, StringFormat=00}" ToolTip="Minutes"/>
+                                    <TextBlock Style="{StaticResource BigUnit}" Text="min"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource BigColon}"/>
+                                <StackPanel>
+                                    <TextBox Style="{StaticResource BigNum}" Text="{Binding Seconds, StringFormat=00}" ToolTip="Seconds"/>
+                                    <TextBlock Style="{StaticResource BigUnit}" Text="sec"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <WrapPanel Margin="0,14,0,22" HorizontalAlignment="Center">
+                                <Button Style="{StaticResource Preset}" Content="1 min" CommandParameter="60"/>
+                                <Button Style="{StaticResource Preset}" Content="5 min" CommandParameter="300"/>
+                                <Button Style="{StaticResource Preset}" Content="10 min" CommandParameter="600"/>
+                                <Button Style="{StaticResource Preset}" Content="30 min" CommandParameter="1800"/>
+                                <Button Style="{StaticResource Preset}" Content="1 hour" CommandParameter="3600"/>
+                                <Button Style="{StaticResource Preset}" Content="3 hours" CommandParameter="10800"/>
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Display}" FontSize="64" FontWeight="SemiBold" FontFamily="{StaticResource UiDisplay}" HorizontalAlignment="Center"
+                                   Visibility="{Binding IsSetting, Converter={StaticResource NotVis}}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                                    <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsStopwatch}" Value="True">
+                                            <Setter Property="Margin" Value="0,0,0,18"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsAlerting}" Value="True">
+                                            <Setter Property="Foreground" Value="#FFC94D"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <!-- progress -->
+                        <Grid Height="4" Margin="40,10,40,18" Visibility="{Binding ShowProgress, Converter={StaticResource Vis}}" x:Name="Track">
+                            <Border CornerRadius="2" Background="{DynamicResource Surf3}"/>
+                            <Border CornerRadius="2" Background="{DynamicResource Acc}" HorizontalAlignment="Left">
+                                <Border.Width>
+                                    <MultiBinding Converter="{StaticResource Mul}">
+                                        <Binding Path="Progress"/>
+                                        <Binding Path="ActualWidth" ElementName="Track"/>
+                                    </MultiBinding>
+                                </Border.Width>
+                            </Border>
+                        </Grid>
+                        <!-- clock buttons -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Visibility="{Binding IsClock, Converter={StaticResource Vis}}">
+                            <Button Style="{StaticResource BtnPrimary}" Padding="22,9" MinWidth="110" Content="{Binding StartText}"
+                                    Command="{Binding DataContext.StartPauseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                            <Button Style="{StaticResource Btn}" Padding="18,9" Margin="10,0,0,0" Content="Lap" ToolTip="Note the time without stopping"
+                                    Visibility="{Binding IsStopwatch, Converter={StaticResource Vis}}" IsEnabled="{Binding IsRunning}"
+                                    Command="{Binding DataContext.AddLapCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                            <Button Style="{StaticResource Btn}" Padding="18,9" Margin="10,0,0,0" Content="Reset"
+                                    Command="{Binding DataContext.ResetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                        </StackPanel>
+                        <!-- laps, newest on top -->
+                        <ItemsControl ItemsSource="{Binding Laps}" Margin="40,18,40,0" MaxHeight="220" Visibility="{Binding HasLaps, Converter={StaticResource Vis}}">
+                            <ItemsControl.Template>
+                                <ControlTemplate TargetType="ItemsControl">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
+                                </ControlTemplate>
+                            </ItemsControl.Template>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type core:Lap}">
+                                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="4,7">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding NumberText}" Foreground="{DynamicResource Muted}" FontSize="13"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding SplitText}" Foreground="{DynamicResource Muted}" FontSize="13" HorizontalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding TotalText}" FontSize="13" FontWeight="SemiBold"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <!-- counter buttons -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0" Visibility="{Binding IsCounter, Converter={StaticResource Vis}}">
+                            <Button Style="{StaticResource Btn}" Width="48" Height="40" Padding="0" ToolTip="Take away"
+                                    Command="{Binding DataContext.MinusCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <v:Icon Data="{StaticResource I.Minus}" Size="16" Thickness="2.4" Foreground="{DynamicResource Text}"/>
+                            </Button>
+                            <Button Style="{StaticResource BtnPrimary}" Width="72" Height="40" Padding="0" Margin="10,0" ToolTip="Add"
+                                    Command="{Binding DataContext.PlusCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <v:Icon Data="{StaticResource I.Plus}" Size="16" Thickness="2.4" Foreground="White"/>
+                            </Button>
+                            <Button Style="{StaticResource Btn}" Padding="16,0" Height="40" Content="Reset"
+                                    Command="{Binding DataContext.ResetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- settings -->
+                <Border Style="{StaticResource SetGroup}">
+                    <StackPanel>
+                        <Border Style="{StaticResource SetRow}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource SegHost}" Padding="2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource SegSmall}" Content="Timer" IsChecked="{Binding IsTimerType}"/>
+                                        <RadioButton Style="{StaticResource SegSmall}" Content="Stopwatch" IsChecked="{Binding IsStopwatchType}"/>
+                                        <RadioButton Style="{StaticResource SegSmall}" Content="Counter" IsChecked="{Binding IsCounterType}"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Style="{StaticResource SetTitle}" Text="Type"/>
+                            </DockPanel>
+                        </Border>
+
+
+                        <Border Style="{StaticResource SetRow}" Visibility="{Binding IsCountdown, Converter={StaticResource Vis}}">
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding IsRepeat}" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SetTitle}" Text="Auto repeat"/>
+                                    <TextBlock Style="{StaticResource SetSub}" Text="Starts over by itself each time it goes off"/>
+                                </StackPanel>
+                            </CheckBox>
+                        </Border>
+
+                        <!-- counter -->
+                        <Border Style="{StaticResource SetRow}" Visibility="{Binding IsCounter, Converter={StaticResource Vis}}">
+                            <DockPanel>
+                                <TextBox DockPanel.Dock="Right" Style="{StaticResource NumInput}" Width="58" Text="{Binding Step, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Style="{StaticResource SetTitle}" Text="Add per press"/>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource SetRow}" Visibility="{Binding IsCounter, Converter={StaticResource Vis}}">
+                            <DockPanel>
+                                <TextBox DockPanel.Dock="Right" Style="{StaticResource NumInput}" Width="58" Text="{Binding Goal, UpdateSourceTrigger=PropertyChanged}"/>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SetTitle}" Text="Goal"/>
+                                    <TextBlock Style="{StaticResource SetSub}" Text="Alert when the count gets here. 0 for none."/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- key -->
+                        <Border Style="{StaticResource SetRow}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource BtnIcon}" Width="26" Height="26" Margin="6,0,0,0" ToolTip="No key"
+                                        Command="{Binding DataContext.ClearKeyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        Visibility="{Binding KeyVk, Converter={StaticResource NonZeroVis}}">
+                                    <v:Icon Data="{StaticResource I.Close}" Size="11" Thickness="1.8" Foreground="{DynamicResource Muted}"/>
+                                </Button>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource BtnKeycap}" VerticalAlignment="Center" ToolTip="Click, then press a key"
+                                        Command="{Binding DataContext.CaptureKeyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                    <Button.Content>
+                                        <TextBlock>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="{Binding KeyText}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCapturing}" Value="True">
+                                                            <Setter Property="Text" Value="Press a key…"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Button.Content>
+                                </Button>
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding KeyCtrl}" Margin="0,0,12,0" ToolTip="Only works while Ctrl is held">
+                                    <TextBlock Text="Ctrl +" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                                </CheckBox>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SetTitle}" Text="Key"/>
+                                    <TextBlock>
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource SetSub}">
+                                                <Setter Property="Text" Value="Starts and pauses it from in game"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="Counter">
+                                                        <Setter Property="Text" Value="Adds to the count from in game"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Visibility="{Binding IsClock, Converter={StaticResource Vis}}">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource SetRow}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsStopwatch}" Value="True">
+                                            <Setter Property="BorderThickness" Value="0"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding OnOverlay}" HorizontalAlignment="Stretch">
+                                <TextBlock Style="{StaticResource SetTitle}" Text="Show on the overlay while running"/>
+                            </CheckBox>
+                        </Border>
+                        <Border Style="{StaticResource SetRowLast}" Visibility="{Binding IsStopwatch, Converter={StaticResource NotVis}}">
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Sound}" HorizontalAlignment="Stretch">
+                                <TextBlock Style="{StaticResource SetTitle}" Text="Play a sound when it goes off"/>
+                            </CheckBox>
+                        </Border>
+                    </StackPanel>
+                </Border>
+                <TextBlock Style="{StaticResource Sub}" Margin="4,12,0,0" Text="Alerts also pop up from the tray icon, and on the overlay while you play."/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

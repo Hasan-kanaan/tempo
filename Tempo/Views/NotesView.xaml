@@ -1,0 +1,320 @@
+<UserControl x:Class="Tempo.Views.NotesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Tempo.Views"
+             xmlns:core="clr-namespace:Tempo.Core">
+    <UserControl.Resources>
+        <!-- one entry (text / picture / board) inside a file -->
+        <DataTemplate x:Key="ItemTemplate" DataType="{x:Type core:NoteItem}">
+            <Border Background="{DynamicResource Surf}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="16,12,12,14" Margin="0,0,0,14">
+                <DockPanel>
+                    <!-- header: kind icon, editable title, move / delete -->
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Border DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="7" Margin="0,0,10,0" VerticalAlignment="Center">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource KTextBg}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Image"><Setter Property="Background" Value="{DynamicResource KPicBg}"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Board"><Setter Property="Background" Value="{DynamicResource KBoardBg}"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Grid>
+                                <v:Icon Size="14" Foreground="{DynamicResource KText}" Data="{StaticResource I.Note}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Visibility="{Binding Kind, Converter={StaticResource EnumVis}, ConverterParameter=Text}"/>
+                                <v:Icon Size="14" Foreground="{DynamicResource KPic}" Data="{StaticResource I.Image}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Visibility="{Binding Kind, Converter={StaticResource EnumVis}, ConverterParameter=Image}"/>
+                                <v:Icon Size="14" Foreground="{DynamicResource KBoard}" Data="{StaticResource I.Board}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Visibility="{Binding Kind, Converter={StaticResource EnumVis}, ConverterParameter=Board}"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource BtnIcon}" ToolTip="Move up" Command="{Binding DataContext.MoveItemUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                <v:Icon Data="{StaticResource I.Up}" Size="13" Foreground="{DynamicResource Muted}"/>
+                            </Button>
+                            <Button Style="{StaticResource BtnIcon}" ToolTip="Move down" Command="{Binding DataContext.MoveItemDownCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                <v:Icon Data="{StaticResource I.Down}" Size="13" Foreground="{DynamicResource Muted}"/>
+                            </Button>
+                            <Button Style="{StaticResource BtnIcon}" ToolTip="Remove" Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                <v:Icon Data="{StaticResource I.Trash}" Size="14" Foreground="{DynamicResource Red}"/>
+                            </Button>
+                        </StackPanel>
+                        <TextBox Style="{StaticResource BareInput}" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                 Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" ToolTip="Click to rename"/>
+                    </DockPanel>
+
+                    <Grid>
+                        <!-- TEXT -->
+                        <v:RichNoteEditor Visibility="{Binding Kind, Converter={StaticResource EnumVis}, ConverterParameter=Text}"/>
+
+                        <!-- PICTURE -->
+                        <StackPanel Visibility="{Binding Kind, Converter={StaticResource EnumVis}, ConverterParameter=Image}">
+                            <Border Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="6"
+                                    Visibility="{Binding Image, Converter={StaticResource NullVis}}">
+                                <Image Source="{Binding Image, Converter={StaticResource NoteImg}}" Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="520"
+                                       HorizontalAlignment="Left" Cursor="Hand" ToolTip="Click to view full size" MouseLeftButtonUp="Image_Click"/>
+                            </Border>
+                            <Border Background="{DynamicResource Bg}" BorderBrush="{DynamicResource LineHi}" BorderThickness="1" CornerRadius="8" Padding="18"
+                                    Visibility="{Binding Image, Converter={StaticResource NullVis}, ConverterParameter=invert}">
+                                <TextBlock Style="{StaticResource Sub}" HorizontalAlignment="Center" Text="No picture yet. Take a screenshot (Win+Shift+S), then press Paste."/>
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Style="{StaticResource BtnAccentSoft}" Padding="12,6" Content="Paste picture"
+                                        Command="{Binding DataContext.PasteImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                <Button Style="{StaticResource Btn}" Padding="12,6" Margin="8,0,0,0" Content="Choose file…"
+                                        Command="{Binding DataContext.ChooseImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- BOARD -->
+                        <v:BoardView ExpandClicked="Board_Expand" Visibility="{Binding Kind, Converter={StaticResource EnumVis}, ConverterParameter=Board}"/>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ Sidebar: games and their files ============ -->
+        <Border Background="{DynamicResource Side}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="16">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+                    <v:ModeSwitch HorizontalAlignment="Left"/>
+                    <Button Style="{StaticResource BtnAccentSoft}" HorizontalAlignment="Right" Width="34" Height="32" Padding="0" Command="{Binding NewFolderCommand}" ToolTip="New game folder">
+                        <v:Icon Data="{StaticResource I.Plus}" Size="14" Thickness="2.4" Foreground="{DynamicResource AccHi}"/>
+                    </Button>
+                </Grid>
+                <v:StatusCards DockPanel.Dock="Bottom"/>
+                <UniformGrid DockPanel.Dock="Bottom" Columns="2" Margin="0,8,0,0">
+                    <Button Style="{StaticResource Btn}" Margin="0,0,4,0" Padding="8,7" Command="{Binding ImportFoldersCommand}" ToolTip="Add game folders from a .tempo-notes file">
+                        <StackPanel Orientation="Horizontal">
+                            <v:Icon Data="{StaticResource I.Import}" Size="14" Foreground="{DynamicResource Muted}" Margin="0,0,6,0"/>
+                            <TextBlock Text="Import" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource Btn}" Margin="4,0,0,0" Padding="8,7" Command="{Binding ExportFoldersCommand}" ToolTip="Save game folders, with their pictures, to one file">
+                        <StackPanel Orientation="Horizontal">
+                            <v:Icon Data="{StaticResource I.Export}" Size="14" Foreground="{DynamicResource Muted}" Margin="0,0,6,0"/>
+                            <TextBlock Text="Export" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                        </StackPanel>
+                    </Button>
+                </UniformGrid>
+                <v:PickBar DockPanel.Dock="Bottom" Visibility="{Binding HasFolders, Converter={StaticResource Vis}}"/>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <TextBox x:Name="NoteSearch" Style="{StaticResource Input}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Padding="30,7,9,7" Background="{DynamicResource Surf}"/>
+                    <v:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource Dim}" HorizontalAlignment="Left" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                    <TextBlock Text="Search notes" Foreground="{DynamicResource Dim}" FontSize="12.5" Margin="31,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=NoteSearch}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Data.Folders}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type core:NoteFolder}">
+                                <StackPanel Margin="0,0,0,4" Visibility="{Binding IsMatch, Converter={StaticResource Vis}}">
+                                    <Button Style="{StaticResource NavRow}" Tag="{Binding IsSelected}" v:Pick.Row="True"
+                                            Command="{Binding DataContext.SelectFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <Button.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="New file" Click="FolderNewFile_Click"/>
+                                                <MenuItem Header="Link a game…" Click="FolderLink_Click"/>
+                                                <MenuItem Header="Export this folder…" Click="FolderExport_Click"/>
+                                                <MenuItem Header="Select several…" Click="StartPick_Click"/>
+                                                <Separator/>
+                                                <MenuItem Header="Delete folder…" Foreground="{DynamicResource Red}" Click="FolderDelete_Click"/>
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                        <DockPanel>
+                                            <v:Icon DockPanel.Dock="Left" Data="{StaticResource I.Chevron}" Size="12" Thickness="2" Foreground="{DynamicResource Dim}" Margin="0,0,6,0" RenderTransformOrigin="0.5,0.5">
+                                                <v:Icon.Style>
+                                                    <Style TargetType="v:Icon">
+                                                        <Setter Property="RenderTransform"><Setter.Value><RotateTransform Angle="0"/></Setter.Value></Setter>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                <Setter Property="RenderTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </v:Icon.Style>
+                                            </v:Icon>
+                                            <v:PickDot DockPanel.Dock="Left"/>
+                                            <Grid DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,8,0">
+                                                <v:Icon Data="{StaticResource I.Folder}" Size="15" Foreground="{DynamicResource AccHi}" Visibility="{Binding HasIcon, Converter={StaticResource NotVis}}"/>
+                                                <Image Source="{Binding IconImage}" Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding HasIcon, Converter={StaticResource Vis}}"/>
+                                            </Grid>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Files.Count}" FontSize="11" Foreground="{DynamicResource Dim}" VerticalAlignment="Center"/>
+                                            <Border DockPanel.Dock="Right" CornerRadius="6" Padding="6,1,7,2" Margin="0,0,8,0" VerticalAlignment="Center" Background="{DynamicResource OnD}"
+                                                    Visibility="{Binding IsGameRunning, Converter={StaticResource Vis}}" ToolTip="This game is running now">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="6" Height="6" Fill="{DynamicResource On}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                    <TextBlock Text="Playing" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource On}"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Button>
+                                    <ItemsControl ItemsSource="{Binding Files}" Margin="22,2,0,0" Visibility="{Binding IsExpanded, Converter={StaticResource Vis}}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type core:NoteFile}">
+                                                <Button Style="{StaticResource NavRow}" Tag="{Binding IsSelected}" Padding="10,6" Visibility="{Binding IsMatch, Converter={StaticResource Vis}}" v:Pick.Row="True"
+                                                        Command="{Binding DataContext.SelectFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                    <DockPanel>
+                                                        <v:PickDot DockPanel.Dock="Left"/>
+                                                        <v:Icon DockPanel.Dock="Left" Data="{StaticResource I.File}" Size="13" Foreground="{DynamicResource Muted}" Margin="0,0,8,0"/>
+                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                    </DockPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- ============ Empty state ============ -->
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="380"
+                    Visibility="{Binding HasFolders, Converter={StaticResource NotVis}}">
+            <Border Width="56" Height="56" CornerRadius="14" Background="{DynamicResource AccD}" HorizontalAlignment="Center">
+                <v:Icon Data="{StaticResource I.Board}" Size="26" Foreground="{DynamicResource AccHi}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="Notes for your games" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,14,0,6"/>
+            <TextBlock Style="{StaticResource Sub}" TextAlignment="Center" TextWrapping="Wrap"
+                       Text="Make a folder per game. Keep builds as screenshots, text notes, or boards of blocks you can arrange like the game's menus."/>
+            <Button Style="{StaticResource BtnPrimary}" HorizontalAlignment="Center" Margin="0,16,0,0" Padding="16,8" Content="Add a game" Command="{Binding NewFolderCommand}"/>
+        </StackPanel>
+
+        <!-- ============ Folder overview (folder selected, no file) ============ -->
+        <DockPanel Grid.Column="1" Margin="32,26,32,22" x:Name="FolderPane">
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBox Style="{StaticResource TitleInput}" Text="{Binding SelectedFolder.Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="Click to rename"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button Style="{StaticResource Btn}" Padding="9,4,10,4" Command="{Binding LinkGameCommand}" ToolTip="Pick the game this folder is for"
+                                Visibility="{Binding SelectedFolder.HasGame, Converter={StaticResource NotVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <v:Icon Data="{StaticResource I.Game}" Size="15" Foreground="{DynamicResource Muted}" Margin="0,0,6,0"/>
+                                <TextBlock Text="Link a game" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                            </StackPanel>
+                        </Button>
+                        <Border CornerRadius="7" Padding="9,3,4,3" BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Surf2}"
+                                Visibility="{Binding SelectedFolder.HasGame, Converter={StaticResource Vis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <v:Icon Data="{StaticResource I.Game}" Size="15" Foreground="{DynamicResource AccHi}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Text}">
+                                    <Run Text="{Binding SelectedFolder.GameExe, Mode=OneWay}"/><Run Text=".exe"/>
+                                </TextBlock>
+                                <TextBlock Text="  ·  Playing now" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource On}" VerticalAlignment="Center"
+                                           Visibility="{Binding SelectedFolder.IsGameRunning, Converter={StaticResource Vis}}"/>
+                                <Button Style="{StaticResource BtnIcon}" Width="20" Height="20" Margin="6,0,0,0" ToolTip="Unlink game" Command="{Binding UnlinkGameCommand}">
+                                    <v:Icon Data="{StaticResource I.Close}" Size="10" Thickness="1.8" Foreground="{DynamicResource Muted}"/>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource Btn}" Padding="10,9" Margin="0,0,10,0" Command="{Binding ExportFoldersCommand}" CommandParameter="{Binding SelectedFolder}" ToolTip="Export this folder">
+                        <v:Icon Data="{StaticResource I.Export}" Size="15" Foreground="{DynamicResource Muted}"/>
+                    </Button>
+                    <Button Style="{StaticResource BtnAccentSoft}" Padding="12,8,14,8" Command="{Binding NewFileCommand}" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <v:Icon Data="{StaticResource I.Plus}" Size="14" Thickness="2.4" Foreground="{DynamicResource AccHi}" Margin="0,0,6,0"/>
+                            <TextBlock Text="New file"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource BtnDanger}" Padding="10,9" Command="{Binding DeleteFolderCommand}" ToolTip="Delete this folder">
+                        <v:Icon Data="{StaticResource I.Trash}" Size="15" Foreground="{DynamicResource Red}"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding SelectedFolder.Files}" Margin="0,0,6,10">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type core:NoteFile}">
+                            <v:FilePreview ToolTip="Click to open" Visibility="{Binding IsMatch, Converter={StaticResource Vis}}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+
+        <!-- ============ File editor ============ -->
+        <DockPanel Grid.Column="1" Margin="32,26,32,0" x:Name="FilePane">
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <Button Style="{StaticResource BtnGhost}" HorizontalAlignment="Left" Padding="0,0,4,2" Margin="0,0,0,2"
+                            Command="{Binding SelectFolderCommand}" CommandParameter="{Binding SelectedFolder}">
+                        <StackPanel Orientation="Horizontal">
+                            <v:Icon Data="{StaticResource I.Folder}" Size="13" Foreground="{DynamicResource Muted}" Margin="0,0,6,0"/>
+                            <TextBlock Text="{Binding SelectedFolder.Name}" FontSize="12"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBox Style="{StaticResource TitleInput}" Text="{Binding SelectedFile.Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="Click to rename"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource BtnAccentSoft}" Padding="12,8,14,8" Margin="0,0,8,0" Command="{Binding AddItemCommand}" CommandParameter="Text">
+                        <StackPanel Orientation="Horizontal">
+                            <v:Icon Data="{StaticResource I.Note}" Size="14" Foreground="{DynamicResource KText}" Margin="0,0,6,0"/>
+                            <TextBlock Text="Text"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource BtnAccentSoft}" Padding="12,8,14,8" Margin="0,0,8,0" Command="{Binding AddItemCommand}" CommandParameter="Image"
+                            ToolTip="Adds a picture. If you just took a screenshot, it's pasted in.">
+                        <StackPanel Orientation="Horizontal">
+                            <v:Icon Data="{StaticResource I.Image}" Size="14" Foreground="{DynamicResource KPic}" Margin="0,0,6,0"/>
+                            <TextBlock Text="Picture"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource BtnAccentSoft}" Padding="12,8,14,8" Margin="0,0,10,0" Command="{Binding AddItemCommand}" CommandParameter="Board">
+                        <StackPanel Orientation="Horizontal">
+                            <v:Icon Data="{StaticResource I.Board}" Size="14" Foreground="{DynamicResource KBoard}" Margin="0,0,6,0"/>
+                            <TextBlock Text="Board"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource BtnDanger}" Padding="10,9" Command="{Binding DeleteFileCommand}" ToolTip="Delete this file">
+                        <v:Icon Data="{StaticResource I.Trash}" Size="15" Foreground="{DynamicResource Red}"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="ItemsScroll" Padding="0,0,6,22">
+                    <ItemsControl ItemsSource="{Binding SelectedFile.Items}" ItemTemplate="{StaticResource ItemTemplate}"/>
+                </ScrollViewer>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" x:Name="FileEmpty" IsHitTestVisible="False">
+                    <TextBlock Text="This file is empty" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                    <TextBlock Style="{StaticResource Sub}" Margin="0,6,0,0" HorizontalAlignment="Center" Text="Add text, a picture or a board with the buttons above."/>
+                </StackPanel>
+            </Grid>
+        </DockPanel>
+
+        <!-- ============ A board opened big (the sidebar stays) ============ -->
+        <Border Grid.Column="1" x:Name="BoardHost" Background="{DynamicResource Bg}" Padding="12" Visibility="Collapsed"/>
+    </Grid>
+</UserControl>
