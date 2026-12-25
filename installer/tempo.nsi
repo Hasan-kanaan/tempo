@@ -4,7 +4,7 @@ Unicode true
 
 !define APPNAME "Tempo"
 !ifndef VERSION
-  !define VERSION "1.3.0"
+  !define VERSION "1.3.1"
 !endif
 !define PUBLISHER "Hasan Kanaan"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Tempo"
@@ -35,6 +35,8 @@ VIAddVersionKey "LegalCopyright" "${PUBLISHER}"
 !define MUI_FINISHPAGE_RUN_TEXT "Open Tempo now"
 
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_HEADER_TEXT "Privacy"
+!define MUI_PAGE_HEADER_SUBTEXT "What Tempo reads, stores and sends."
 !insertmacro MUI_PAGE_LICENSE "PRIVACY.txt"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_COMPONENTS
@@ -139,6 +141,8 @@ Section "Uninstall"
   Delete "$INSTDIR\Tempo.exe"
   Delete "$INSTDIR\PRIVACY.txt"
   Delete "$INSTDIR\Uninstall Tempo.exe"
+  ; a folder can't be removed while it is the current one
+  SetOutPath "$TEMP"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Tempo\Tempo.lnk"
   Delete "$SMPROGRAMS\Tempo\Uninstall Tempo.lnk"

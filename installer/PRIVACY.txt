@@ -21,8 +21,8 @@ What Tempo stores
   tempo.json (macros and settings), notes\ (your notes and pictures) and
   timers.json (timers and counters).
 - Key presses are never saved, except as steps in macros you record yourself.
-- Notes are saved as plain formatted text (RTF). They can't contain anything
-  that runs.
+- Notes are saved as simple formatted text that only allows known formatting,
+  pictures and web links. They can't contain anything that runs.
 
 What Tempo sends
 - Only the update check. Once a day Tempo asks GitHub
